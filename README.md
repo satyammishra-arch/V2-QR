@@ -1,22 +1,24 @@
-# SmartQR – Public Branded QR Code Generator
+# SmartQR – Public Branded QR Code URL Service
 
-Lightweight, client-side React + TypeScript application that automatically generates branded QR codes directly from public URLs, with a separate admin generator studio.
+Lightweight, client-side React + TypeScript application that generates a branded QR code directly from the public URL—no backend, no database, and no login required.
 
-## Routes
+## Public URL Usage
 
-- **Public QR Page (Pure White Minimal View)**:
-  - `https://yourdomain.com/qr/UTR123456789`
-  - `https://yourdomain.com/qr/IITKDF20261234`
-  - `https://yourdomain.com/qr/ALUMNI20261234`
-  - `https://yourdomain.com/qr/https%3A%2F%2Fexample.com`
-  - `https://yourdomain.com/qr?data=UTR123456789`
-  - Optional download bar: append `?download=1` (e.g. `/qr/UTR123456789?download=1`)
-- **Admin Generator Studio**:
-  - `https://yourdomain.com/generator`
+Open any value directly in the URL:
+
+- `https://yourdomain.com/qr/UTR123456789`
+- `https://yourdomain.com/qr/IITKDF20261234`
+- `https://yourdomain.com/qr/ALUMNI20261234`
+- `https://yourdomain.com/qr/https%3A%2F%2Fexample.com`
+- `https://yourdomain.com/qr?data=UTR123456789`
+
+The page renders **only** the centered branded QR code with your center logo on a clean white background. (Append `?download=1` if you explicitly want PNG/SVG download buttons.)
 
 ## Branding Configuration
 
-Replace `public/logo.png` with your own PNG/SVG logo, or edit `src/config/branding.ts` to customize foreground color, corner eye color, QR module geometry, error correction level (`H` by default), and export resolution without touching application logic.
+All styling is defined in two places:
+- `public/logo.png` — center brand logo
+- `src/config/branding.ts` — foreground color, corner eye color, module geometry, error correction (`H`), and sizing
 
 ## Local Development
 
@@ -25,33 +27,17 @@ npm install
 npm run dev
 ```
 
-Build for production:
+## Hosting Without Login
 
-```bash
-npm run build
-```
-
-## Deploying to GitHub Pages
-
+### GitHub Pages (Free, Public by Default)
 1. Push this repository to GitHub (`main` branch).
-2. In GitHub **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
-3. If deploying to a repository subpath (`https://<username>.github.io/<repo-name>/`) **without** a custom domain:
-   - Update `VITE_BASE_PATH` in `.github/workflows/deploy.yml` to `/<repo-name>/`.
-4. If deploying to a **custom domain** or root user site (`https://<username>.github.io/`):
-   - Keep `VITE_BASE_PATH: /` in `.github/workflows/deploy.yml`.
-5. Direct links like `/qr/IITKDF20261234` work on GitHub Pages via `public/404.html` and the restoration script in `index.html`.
+2. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
+3. If using `https://<username>.github.io/<repo-name>/` without a custom domain, set `VITE_BASE_PATH: /<repo-name>/` in `.github/workflows/deploy.yml`. Keep `/` for custom domains.
 
-## Connecting a Custom Domain (GitHub Pages)
+### Vercel (Disable Deployment Protection for Public Links)
+1. Deploy with `npx vercel --prod` (uses `vercel.json` SPA rewrites).
+2. In **Vercel Dashboard → Project Settings → Deployment Protection**, set **Vercel Authentication** to **Disabled** so `/qr/*` URLs open publicly without asking for a Vercel login.
+3. Share your **Production** domain (`https://your-project.vercel.app/qr/IITKDF20261234`), not preview deployment URLs.
 
-1. In your repository **Settings → Pages → Custom domain**, enter your domain (e.g. `qr.yourdomain.com`) and save.
-2. Add a `public/CNAME` file containing `qr.yourdomain.com` (so Vite copies it into `dist/CNAME`).
-3. At your DNS provider, create DNS records:
-   - **Subdomain (`qr.yourdomain.com`)**: `CNAME` record pointing to `<username>.github.io`.
-   - **Apex domain (`yourdomain.com`)**: `A` records pointing to `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
-4. Once DNS propagates, enable **Enforce HTTPS** in GitHub Pages settings.
-5. Keep `VITE_BASE_PATH: /` in `.github/workflows/deploy.yml`.
-
-## Deploying to Vercel or Netlify
-
-- **Vercel**: Uses `vercel.json` rewrite (`/(.*) -> /index.html`). Run `npx vercel --prod`.
-- **Netlify**: Uses `netlify.toml` and `public/_redirects` (`/* /index.html 200`). Run `npx netlify deploy --prod --dir=dist`.
+### Netlify
+Deploy `dist/` using `netlify.toml` and `public/_redirects`.

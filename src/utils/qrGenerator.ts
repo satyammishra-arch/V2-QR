@@ -1,13 +1,11 @@
-import jsQR from 'jsqr';
 import QRCodeStyling, { Options } from 'qr-code-styling';
 import { BrandingConfig } from '../config/branding';
 
 const trimmedLogoCache = new Map<string, string>();
 
 /**
- * Loads a logo image, automatically trims excess transparent/white margins
- * around the artwork so the center emblem renders crisply and prominently,
- * and embeds it as a self-contained PNG Data URL for reliable Canvas & SVG export.
+ * Loads the center logo, trims excess blank margins so it renders prominently,
+ * and returns a self-contained PNG Data URL.
  */
 export async function prepareLogoDataUrl(
   src: string,
@@ -41,7 +39,6 @@ export async function prepareLogoDataUrl(
     rawCtx.drawImage(img, 0, 0);
     const pixels = rawCtx.getImageData(0, 0, w, h).data;
 
-    // Detect tight bounding box of non-white, non-transparent artwork
     let minX = w;
     let minY = h;
     let maxX = -1;
@@ -54,9 +51,7 @@ export async function prepareLogoDataUrl(
         const g = pixels[i + 1];
         const b = pixels[i + 2];
         const a = pixels[i + 3];
-        const isTransparent = a < 20;
-        const isNearWhite = r > 246 && g > 246 && b > 246;
-        if (!isTransparent && !isNearWhite) {
+        if (a >= 20 && !(r > 246 && g > 246 && b > 246)) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -98,14 +93,9 @@ export async function buildStyledQrOptions(
   data: string,
   config: BrandingConfig,
   renderSize: number,
-  renderType: 'canvas' | 'svg' = 'canvas',
-  showLogo = true
+  renderType: 'canvas' | 'svg' = 'canvas'
 ): Promise<Options> {
-  const rawLogoSrc = config.customLogoDataUrl || config.logoPath;
-  const image = showLogo
-    ? await prepareLogoDataUrl(rawLogoSrc, config.backgroundColor)
-    : undefined;
-
+  const image = await prepareLogoDataUrl(config.logoPath, config.backgroundColor);
   const quietZone = Math.max(12, Math.round(renderSize * 0.04));
 
   return {
@@ -158,8 +148,7 @@ export async function generateQrBlob(
     data,
     config,
     exportSize,
-    format === 'png' ? 'canvas' : 'svg',
-    true
+    format === 'png' ? 'canvas' : 'svg'
   );
 
   const qr = new QRCodeStyling(options);
@@ -175,31 +164,6 @@ export async function generateQrBlob(
   return new Blob([new Uint8Array(raw)], {
     type: format === 'png' ? 'image/png' : 'image/svg+xml',
   });
-}
-
-/**
- * Verifies scannability of a rendered QR canvas using jsQR decoding.
- */
-export function verifyQrCanvasScannable(
-  canvas: HTMLCanvasElement,
-  expectedValue: string
-): { scannable: boolean; decodedText: string | null } {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return { scannable: false, decodedText: null };
-
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const result = jsQR(imageData.data, imageData.width, imageData.height, {
-    inversionAttempts: 'attemptBoth',
-  });
-
-  if (!result) {
-    return { scannable: false, decodedText: null };
-  }
-
-  return {
-    scannable: result.data === expectedValue,
-    decodedText: result.data,
-  };
 }
 
 export function sanitizeFilename(value: string): string {

@@ -1,5 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Generator } from './pages/Generator';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { PublicQR } from './pages/PublicQR';
 
 export default function App() {
@@ -10,9 +9,7 @@ export default function App() {
       <Routes>
         <Route path="/qr" element={<PublicQR />} />
         <Route path="/qr/*" element={<PublicQR />} />
-        <Route path="/generator" element={<Generator />} />
-        <Route path="/" element={<Navigate to="/generator" replace />} />
-        <Route path="*" element={<Navigate to="/generator" replace />} />
+        <Route path="*" element={<PublicQR />} />
       </Routes>
     </BrowserRouter>
   );
