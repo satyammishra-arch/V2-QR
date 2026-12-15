@@ -30,9 +30,9 @@ npm run dev
 ## Hosting Without Login
 
 ### GitHub Pages (Free, Public by Default)
-1. Push this repository to GitHub (`main` branch).
-2. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
-3. If using `https://<username>.github.io/<repo-name>/` without a custom domain, set `VITE_BASE_PATH: /<repo-name>/` in `.github/workflows/deploy.yml`. Keep `/` for custom domains.
+1. Push this repository to GitHub (`main` or `master` branch).
+2. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions** (do **not** use "Deploy from a branch", because Vite must compile TypeScript before serving).
+3. `.github/workflows/deploy.yml` uses `actions/configure-pages` to automatically detect your repository subpath (e.g., `/V2-QR/`) or custom domain (`/`).
 
 ### Vercel (Disable Deployment Protection for Public Links)
 1. Deploy with `npx vercel --prod` (uses `vercel.json` SPA rewrites).
