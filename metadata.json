@@ -1,0 +1,6 @@
+{
+  "name": "SmartQR – Branded QR Generator",
+  "description": "Generate branded dynamic QR codes automatically from public URLs, UTR numbers, alumni IDs, or bulk CSV files with PNG and SVG exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
