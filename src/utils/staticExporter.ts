@@ -67,7 +67,8 @@ body {
   max-width: 340px;
 }
 
-#qr-root canvas {
+#qr-root canvas,
+#qr-root img {
   width: 100% !important;
   height: auto !important;
   max-width: 340px;
@@ -317,7 +318,100 @@ body {
     });
   }
 
+  var currentRenderSeq = 0;
+
+  function wrapLines(ctx, text, maxWidth) {
+    var words = text.trim().split(/\\s+/).filter(Boolean);
+    if (!words.length) return [];
+    var lines = [];
+    var cur = words[0];
+    for (var i = 1; i < words.length; i++) {
+      var cand = cur + ' ' + words[i];
+      if (ctx.measureText(cand).width <= maxWidth) {
+        cur = cand;
+      } else {
+        lines.push(cur);
+        cur = words[i];
+      }
+    }
+    lines.push(cur);
+    return lines;
+  }
+
+  function composeWithLabel(qrBlob, label) {
+    var trimmed = (label || '').trim();
+    if (!trimmed) return Promise.resolve(qrBlob);
+    return new Promise(function (resolve) {
+      var objUrl = URL.createObjectURL(qrBlob);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(objUrl);
+        var w = img.naturalWidth || 1024;
+        var h = img.naturalHeight || 1024;
+        var fontSize = Math.max(24, Math.round(w * 0.046));
+        var font = '700 ' + fontSize + 'px Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        var probe = document.createElement('canvas').getContext('2d');
+        if (!probe) { resolve(qrBlob); return; }
+        probe.font = font;
+        var sidePad = Math.round(w * 0.06);
+        var lines = wrapLines(probe, trimmed, Math.max(100, w - sidePad * 2));
+        if (!lines.length) { resolve(qrBlob); return; }
+        var lineHeight = Math.round(fontSize * 1.32);
+        var topGap = Math.round(w * 0.008);
+        var bottomPad = Math.round(w * 0.04);
+        var outCanvas = document.createElement('canvas');
+        outCanvas.width = w;
+        outCanvas.height = h + topGap + lines.length * lineHeight + bottomPad;
+        var ctx = outCanvas.getContext('2d');
+        if (!ctx) { resolve(qrBlob); return; }
+        ctx.fillStyle = CONFIG.backgroundColor || '#FFFFFF';
+        ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+        ctx.drawImage(img, 0, 0, w, h);
+        ctx.font = font;
+        ctx.fillStyle = CONFIG.foregroundColor || '#421E18';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (var i = 0; i < lines.length; i++) {
+          ctx.fillText(lines[i], w / 2, h + topGap + i * lineHeight);
+        }
+        outCanvas.toBlob(function (b) {
+          resolve(b || qrBlob);
+        }, 'image/png');
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(objUrl);
+        resolve(qrBlob);
+      };
+      img.src = objUrl;
+    });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        resolve(typeof reader.result === 'string' ? reader.result : '');
+      };
+      reader.onerror = function () {
+        reject(new Error('PNG encode failed'));
+      };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function triggerBlobSave(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
   function render() {
+    var seq = ++currentRenderSeq;
     var root = document.getElementById('qr-root');
     var nameEl = document.getElementById('qr-name');
     var empty = document.getElementById('qr-empty');
@@ -338,26 +432,58 @@ body {
     }
 
     empty.style.display = 'none';
-    root.innerHTML = '';
-    var qr = createQrInstance(value, 680, 'canvas');
-    qr.append(root);
-
     if (nameEl) {
-      if (displayName) {
-        nameEl.textContent = displayName;
-        nameEl.style.display = 'block';
-      } else {
-        nameEl.textContent = '';
-        nameEl.style.display = 'none';
-      }
+      nameEl.textContent = '';
+      nameEl.style.display = 'none';
     }
+
+    var pngSize = Math.min(2048, CONFIG.qrSize * CONFIG.exportScale);
+    var qr = createQrInstance(value, pngSize, 'canvas');
+    var latestPngBlob = null;
+
+    qr.getRawData('png')
+      .then(function (raw) {
+        if (!raw) throw new Error('Empty PNG');
+        var rawBlob = raw instanceof Blob ? raw : new Blob([raw], { type: 'image/png' });
+        return composeWithLabel(rawBlob, displayName);
+      })
+      .then(function (finalBlob) {
+        latestPngBlob = finalBlob;
+        return blobToDataUrl(finalBlob);
+      })
+      .then(function (dataUrl) {
+        if (seq !== currentRenderSeq) return;
+        root.innerHTML = '';
+        var img = document.createElement('img');
+        img.src = dataUrl;
+        img.alt = displayName ? 'QR code for ' + value + ' — ' + displayName : 'QR code for ' + value;
+        root.appendChild(img);
+      })
+      .catch(function () {
+        if (seq !== currentRenderSeq) return;
+        root.innerHTML = '';
+        createQrInstance(value, 680, 'canvas').append(root);
+        if (nameEl && displayName) {
+          nameEl.textContent = displayName;
+          nameEl.style.display = 'block';
+        }
+      });
 
     var dl = data.download;
     if (dl === '1' || dl === 'true') {
       downloads.style.display = 'flex';
       document.getElementById('dl-png').onclick = function () {
-        var pngSize = Math.min(2048, CONFIG.qrSize * CONFIG.exportScale);
-        createQrInstance(value, pngSize, 'canvas').download({ name: value, extension: 'png' });
+        if (latestPngBlob) {
+          triggerBlobSave(latestPngBlob, value + '.png');
+          return;
+        }
+        createQrInstance(value, pngSize, 'canvas').getRawData('png').then(function (raw) {
+          if (!raw) return;
+          var rawBlob = raw instanceof Blob ? raw : new Blob([raw], { type: 'image/png' });
+          return composeWithLabel(rawBlob, displayName);
+        }).then(function (finalBlob) {
+          if (finalBlob) triggerBlobSave(finalBlob, value + '.png');
+        });
       };
       document.getElementById('dl-svg').onclick = function () {
         createQrInstance(value, CONFIG.qrSize, 'svg').download({ name: value, extension: 'svg' });

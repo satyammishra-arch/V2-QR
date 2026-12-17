@@ -220,20 +220,23 @@ export function PublicQR() {
 
   return (
     <main className="flex min-h-screen w-full flex-col items-center justify-center bg-white p-4">
-      <QRDisplay value={parsed.value} config={BRANDING_CONFIG} displaySize={340} />
-
-      {displayName && (
-        <p className="mt-3 max-w-[340px] break-words text-center text-base font-bold text-[#421E18]">
-          {displayName}
-        </p>
-      )}
+      <QRDisplay
+        value={parsed.value}
+        config={BRANDING_CONFIG}
+        label={displayName || undefined}
+      />
 
       {showOptionalDownload && (
         <div className="mt-6 flex items-center gap-3">
           <button
             type="button"
             onClick={async () => {
-              const blob = await generateQrBlob(parsed.value, BRANDING_CONFIG, 'png');
+              const blob = await generateQrBlob(
+                parsed.value,
+                BRANDING_CONFIG,
+                'png',
+                displayName || undefined
+              );
               triggerBlobDownload(blob, `${sanitizeFilename(parsed.value)}.png`);
             }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#421E18] px-4 py-2 text-xs font-bold text-white hover:bg-[#AB4531] cursor-pointer"

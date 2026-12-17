@@ -142,10 +142,117 @@ export async function buildStyledQrOptions(
   };
 }
 
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+
+  const lines: string[] = [];
+  let current = words[0];
+
+  for (let i = 1; i < words.length; i++) {
+    const candidate = `${current} ${words[i]}`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = words[i];
+    }
+  }
+  lines.push(current);
+  return lines;
+}
+
+export async function composeQrWithLabelBlob(
+  qrBlob: Blob,
+  label: string | undefined,
+  config: BrandingConfig
+): Promise<Blob> {
+  const trimmed = label?.trim() ?? '';
+  if (!trimmed || typeof window === 'undefined') {
+    return qrBlob;
+  }
+
+  const objectUrl = URL.createObjectURL(qrBlob);
+  try {
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Failed to decode generated QR image.'));
+      img.src = objectUrl;
+    });
+
+    const w = img.naturalWidth || 1024;
+    const h = img.naturalHeight || 1024;
+
+    const probeCanvas = document.createElement('canvas');
+    const probeCtx = probeCanvas.getContext('2d');
+    if (!probeCtx) return qrBlob;
+
+    const fontSize = Math.max(24, Math.round(w * 0.046));
+    const font = `700 ${fontSize}px Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    probeCtx.font = font;
+
+    const sidePad = Math.round(w * 0.06);
+    const lines = wrapTextLines(probeCtx, trimmed, Math.max(100, w - sidePad * 2));
+    if (lines.length === 0) return qrBlob;
+
+    const lineHeight = Math.round(fontSize * 1.32);
+    const topGap = Math.round(w * 0.008);
+    const bottomPad = Math.round(w * 0.04);
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = w;
+    outCanvas.height = h + topGap + lines.length * lineHeight + bottomPad;
+
+    const ctx = outCanvas.getContext('2d');
+    if (!ctx) return qrBlob;
+
+    ctx.fillStyle = config.backgroundColor || '#FFFFFF';
+    ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    ctx.font = font;
+    ctx.fillStyle = config.foregroundColor || '#421E18';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    lines.forEach((line, index) => {
+      ctx.fillText(line, w / 2, h + topGap + index * lineHeight);
+    });
+
+    const outBlob = await new Promise<Blob | null>((resolve) =>
+      outCanvas.toBlob((b) => resolve(b), 'image/png')
+    );
+    return outBlob ?? qrBlob;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export function blobToPngDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to encode PNG image.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Failed to encode PNG image.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function generateQrBlob(
   data: string,
   config: BrandingConfig,
-  format: 'png' | 'svg'
+  format: 'png' | 'svg',
+  label?: string
 ): Promise<Blob> {
   const exportSize =
     format === 'png'
@@ -165,13 +272,27 @@ export async function generateQrBlob(
     throw new Error(`Unable to export ${format.toUpperCase()} QR image.`);
   }
 
-  if (raw instanceof Blob) {
-    return raw;
+  const blob =
+    raw instanceof Blob
+      ? raw
+      : new Blob([new Uint8Array(raw)], {
+          type: format === 'png' ? 'image/png' : 'image/svg+xml',
+        });
+
+  if (format === 'png' && label?.trim()) {
+    return composeQrWithLabelBlob(blob, label, config);
   }
 
-  return new Blob([new Uint8Array(raw)], {
-    type: format === 'png' ? 'image/png' : 'image/svg+xml',
-  });
+  return blob;
+}
+
+export async function generateQrPngDataUrl(
+  data: string,
+  config: BrandingConfig,
+  label?: string
+): Promise<string> {
+  const blob = await generateQrBlob(data, config, 'png', label);
+  return blobToPngDataUrl(blob);
 }
 
 export function sanitizeFilename(value: string): string {
