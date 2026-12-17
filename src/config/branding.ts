@@ -1,4 +1,4 @@
-import {
+import type {
   CornerDotStyle,
   CornerSquareStyle,
   DotsStyle,

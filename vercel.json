@@ -1,5 +1,18 @@
 {
+  "functions": {
+    "api/qr.ts": {
+      "includeFiles": "{public/logo.png,server/fonts/LiberationSans-Bold.ttf}"
+    }
+  },
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
+    },
+    {
+      "source": "/qr/(.*)\\.png",
+      "destination": "/api/qr?data=$1"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
