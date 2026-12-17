@@ -4,13 +4,12 @@ import { Download, FileCode2, FolderArchive } from 'lucide-react';
 import { BRANDING_CONFIG } from '../config/branding';
 import { QRDisplay } from '../components/QRDisplay';
 import { generateQrBlob, sanitizeFilename, triggerBlobDownload } from '../utils/qrGenerator';
-import {
-  buildStaticExportBundle,
-  downloadIndividualFile,
-  downloadMergedSingleFile,
-  downloadThreeFilesZip,
-} from '../utils/staticExporter';
 import { buildPublicQrUrl, parseQrRoute } from '../utils/urlParser';
+
+const ALLOW_CODE_EXPORT =
+  import.meta.env.VITE_HIDE_EXPORT !== 'true' &&
+  (typeof window === 'undefined' ||
+    !window.location.hostname.toLowerCase().endsWith('.github.io'));
 
 export function PublicQR() {
   const location = useLocation();
@@ -47,8 +46,15 @@ export function PublicQR() {
   const handleExport = async (
     kind: 'merged' | 'zip' | 'html' | 'js' | 'css'
   ) => {
+    if (!ALLOW_CODE_EXPORT) return;
     setExporting(kind);
     try {
+      const {
+        buildStaticExportBundle,
+        downloadIndividualFile,
+        downloadMergedSingleFile,
+        downloadThreeFilesZip,
+      } = await import('../utils/staticExporter');
       const bundle = await buildStaticExportBundle(
         BRANDING_CONFIG,
         exportBasePath,
@@ -105,7 +111,8 @@ export function PublicQR() {
             </form>
           </div>
 
-          <section className="rounded-xl border border-[#E5D4C3] bg-[#FAF6F2] p-4 space-y-3">
+          {ALLOW_CODE_EXPORT && (
+            <section className="rounded-xl border border-[#E5D4C3] bg-[#FAF6F2] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-black uppercase tracking-wider text-[#421E18]">
                 Export Code for Your Own Server
@@ -202,6 +209,7 @@ export function PublicQR() {
               </div>
             </div>
           </section>
+          )}
         </div>
       </main>
     );
