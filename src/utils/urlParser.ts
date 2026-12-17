@@ -39,15 +39,18 @@ export function parseQrRoute(
     : '/'
 ): ParsedQrRoute {
   const relativePath = stripBasePath(pathname || '/', baseUrl);
+  const topParams = new URLSearchParams(search);
+  const rawTopName = topParams.get('name');
+  const topName = rawTopName && rawTopName.trim() ? rawTopName.trim() : null;
 
   if (relativePath === '/qr' || relativePath === '/qr/') {
-    const params = new URLSearchParams(search);
-    if (params.has('data')) {
-      const val = params.get('data') ?? '';
+    if (topParams.has('data')) {
+      const val = topParams.get('data') ?? '';
       if (!val) {
         return {
           isViewerRoute: true,
           value: '',
+          name: topName,
           source: 'empty',
           error: 'No QR value provided.',
         };
@@ -55,6 +58,7 @@ export function parseQrRoute(
       return {
         isViewerRoute: true,
         value: val,
+        name: topName,
         source: 'query',
         error: null,
       };
@@ -63,17 +67,23 @@ export function parseQrRoute(
     return {
       isViewerRoute: true,
       value: '',
+      name: topName,
       source: 'empty',
       error: 'No QR value provided in URL.',
     };
   }
 
-  if (relativePath.startsWith('/qr/')) {
-    const rawTail = relativePath.slice(4);
+  // Match /qr/<anything> even when hosted under any subfolder
+  const qrSegmentIndex = relativePath.indexOf('/qr/');
+  const directQrIndex = qrSegmentIndex !== -1 ? qrSegmentIndex : (pathname || '/').indexOf('/qr/');
+  if (directQrIndex !== -1) {
+    const sourcePath = qrSegmentIndex !== -1 ? relativePath : (pathname || '/');
+    const rawTail = sourcePath.slice(directQrIndex + 4);
     if (!rawTail) {
       return {
         isViewerRoute: true,
         value: '',
+        name: topName,
         source: 'empty',
         error: 'No QR value provided in URL.',
       };
@@ -82,15 +92,48 @@ export function parseQrRoute(
     const decodedTail = restoreProtocolSlash(safeDecodeURIComponent(rawTail));
 
     // Preserve query/hash of target URLs when appended after /qr/https://...
-    // Exclude internal optional `?download=1` flag from encoded QR content
+    // Exclude internal optional `?download=1` and `?name=...` flags from encoded QR content
     const params = new URLSearchParams(search);
     params.delete('download');
+    params.delete('name');
     const remainingSearch = params.toString() ? `?${params.toString()}` : '';
 
     const fullValue = `${decodedTail}${remainingSearch}${hash || ''}`;
     return {
       isViewerRoute: true,
       value: fullValue,
+      name: topName,
+      source: 'path',
+      error: null,
+    };
+  }
+
+  if (hash && hash.startsWith('#/qr/')) {
+    const rawHash = hash.slice(1);
+    const qIdx = rawHash.indexOf('?');
+    const hashPath = qIdx !== -1 ? rawHash.slice(0, qIdx) : rawHash;
+    const hashSearch = qIdx !== -1 ? rawHash.slice(qIdx + 1) : '';
+    const hashParams = new URLSearchParams(hashSearch);
+    const rawHashName = hashParams.get('name');
+    const hashName = (rawHashName && rawHashName.trim() ? rawHashName.trim() : null) ?? topName;
+    const tail = hashPath.slice(4);
+    if (!tail) {
+      return {
+        isViewerRoute: true,
+        value: '',
+        name: hashName,
+        source: 'empty',
+        error: 'No QR value provided in URL.',
+      };
+    }
+    const decodedTail = restoreProtocolSlash(safeDecodeURIComponent(tail));
+    hashParams.delete('download');
+    hashParams.delete('name');
+    const remainingHashSearch = hashParams.toString() ? `?${hashParams.toString()}` : '';
+    return {
+      isViewerRoute: true,
+      value: `${decodedTail}${remainingHashSearch}`,
+      name: hashName,
       source: 'path',
       error: null,
     };
@@ -99,6 +142,7 @@ export function parseQrRoute(
   return {
     isViewerRoute: false,
     value: '',
+    name: null,
     source: 'home',
     error: null,
   };
@@ -113,7 +157,8 @@ export function buildPublicQrUrl(
   origin?: string,
   baseUrl = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
     ? import.meta.env.BASE_URL
-    : '/'
+    : '/',
+  name?: string
 ): string {
   const baseOrigin =
     origin ?? (typeof window !== 'undefined' ? window.location.origin : 'https://yourdomain.com');
@@ -122,24 +167,31 @@ export function buildPublicQrUrl(
 
   if (!value) return `${routeRoot}/qr/`;
 
+  const trimmedName = name?.trim();
+  const appendName = (url: string) => {
+    if (!trimmedName) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}name=${encodeURIComponent(trimmedName)}`;
+  };
+
   if (mode === 'query') {
-    return `${routeRoot}/qr?data=${encodeURIComponent(value)}`;
+    return appendName(`${routeRoot}/qr?data=${encodeURIComponent(value)}`);
   }
 
   const isSimpleToken = /^[A-Za-z0-9._~-]+$/.test(value);
   if (isSimpleToken) {
-    return `${routeRoot}/qr/${value}`;
+    return appendName(`${routeRoot}/qr/${value}`);
   }
 
   if (mode === 'path') {
-    return `${routeRoot}/qr/${encodeURIComponent(value)}`;
+    return appendName(`${routeRoot}/qr/${encodeURIComponent(value)}`);
   }
 
   // For URLs or complex strings with slashes/query params/spaces, percent-encode cleanly in path
   // or use ?data= for strings with query/hash
   if (value.includes('?') || value.includes('#')) {
-    return `${routeRoot}/qr?data=${encodeURIComponent(value)}`;
+    return appendName(`${routeRoot}/qr?data=${encodeURIComponent(value)}`);
   }
 
-  return `${routeRoot}/qr/${encodeURIComponent(value)}`;
+  return appendName(`${routeRoot}/qr/${encodeURIComponent(value)}`);
 }

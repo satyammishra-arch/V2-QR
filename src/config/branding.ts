@@ -8,6 +8,11 @@ import {
 export interface BrandingConfig {
   brandName: string;
   /**
+   * Default form or display name shown below the QR code when `?name=` is not provided in the URL.
+   * Example: 'Alumni Survey Form'
+   */
+  defaultName: string;
+  /**
    * Path to the center logo stored in `public/logo.png`.
    * Replace `public/logo.png` or update this path to change the logo globally.
    */
@@ -31,6 +36,8 @@ const BASE =
 
 export const BRANDING_CONFIG: BrandingConfig = {
   brandName: 'Greater Than Us · IIT Kanpur',
+  // Set your default Form Name here (e.g. 'Alumni Registration Form'). Leave '' for none unless ?name= is in the URL.
+  defaultName: '',
   logoPath: `${BASE}logo.png`,
   foregroundColor: '#421E18',
   cornerColor: '#AB4531',
@@ -39,7 +46,7 @@ export const BRANDING_CONFIG: BrandingConfig = {
   cornersSquareType: 'extra-rounded',
   cornersDotType: 'dot',
   errorCorrectionLevel: 'H',
-  logoSize: 0.4,
+  logoSize: 0.3,
   qrSize: 512,
   exportScale: 2,
 };

@@ -69,17 +69,20 @@ export async function prepareLogoDataUrl(
 
     const cropW = maxX - minX + 1;
     const cropH = maxY - minY + 1;
-    const pad = Math.max(6, Math.round(Math.max(cropW, cropH) * 0.06));
+    const scale = Math.min(1, 360 / Math.max(cropW, cropH));
+    const drawW = Math.max(1, Math.round(cropW * scale));
+    const drawH = Math.max(1, Math.round(cropH * scale));
+    const pad = Math.max(6, Math.round(Math.max(drawW, drawH) * 0.06));
 
     const outCanvas = document.createElement('canvas');
-    outCanvas.width = cropW + pad * 2;
-    outCanvas.height = cropH + pad * 2;
+    outCanvas.width = drawW + pad * 2;
+    outCanvas.height = drawH + pad * 2;
     const outCtx = outCanvas.getContext('2d');
     if (!outCtx) return src;
 
     outCtx.fillStyle = backgroundColor || '#FFFFFF';
     outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-    outCtx.drawImage(rawCanvas, minX, minY, cropW, cropH, pad, pad, cropW, cropH);
+    outCtx.drawImage(rawCanvas, minX, minY, cropW, cropH, pad, pad, drawW, drawH);
 
     const dataUrl = outCanvas.toDataURL('image/png');
     trimmedLogoCache.set(cacheKey, dataUrl);
@@ -98,6 +101,11 @@ export async function buildStyledQrOptions(
   const image = await prepareLogoDataUrl(config.logoPath, config.backgroundColor);
   const quietZone = Math.max(12, Math.round(renderSize * 0.04));
 
+  const safeLogoSize =
+    data.length <= 12
+      ? Math.min(config.logoSize, 0.26)
+      : Math.min(config.logoSize, 0.32);
+
   return {
     width: renderSize,
     height: renderSize,
@@ -112,7 +120,7 @@ export async function buildStyledQrOptions(
     },
     imageOptions: {
       hideBackgroundDots: true,
-      imageSize: config.logoSize,
+      imageSize: safeLogoSize,
       margin: Math.max(3, Math.round(renderSize * 0.01)),
       crossOrigin: 'anonymous',
     },

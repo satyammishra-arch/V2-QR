@@ -13,6 +13,7 @@ export type ErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H';
 export interface ParsedQrRoute {
   isViewerRoute: boolean;
   value: string;
+  name: string | null;
   source: 'path' | 'query' | 'empty' | 'home';
   error: string | null;
 }
