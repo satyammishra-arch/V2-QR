@@ -14,6 +14,40 @@
       "destination": "/api/qr?data=$1"
     },
     {
+      "source": "/qr",
+      "has": [
+        { "type": "query", "key": "text" }
+      ],
+      "missing": [
+        { "type": "header", "key": "accept", "value": ".*text/html.*" }
+      ],
+      "destination": "/api/qr"
+    },
+    {
+      "source": "/qr",
+      "has": [
+        { "type": "query", "key": "data" }
+      ],
+      "missing": [
+        { "type": "header", "key": "accept", "value": ".*text/html.*" }
+      ],
+      "destination": "/api/qr"
+    },
+    {
+      "source": "/qr",
+      "has": [
+        { "type": "query", "key": "format", "value": "png" }
+      ],
+      "destination": "/api/qr"
+    },
+    {
+      "source": "/qr/(.*)",
+      "missing": [
+        { "type": "header", "key": "accept", "value": ".*text/html.*" }
+      ],
+      "destination": "/api/qr?data=$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

@@ -20,7 +20,15 @@ function buildTargetPayload(req: Request, rawTail: string): string {
   const extraParams = new URLSearchParams();
 
   for (const [key, val] of Object.entries(req.query)) {
-    if (key === 'data' || key === 'name' || key === 'size' || key === 'download' || key === 'format') {
+    if (
+      key === 'data' ||
+      key === 'text' ||
+      key === 'id' ||
+      key === 'name' ||
+      key === 'size' ||
+      key === 'download' ||
+      key === 'format'
+    ) {
       continue;
     }
     if (Array.isArray(val)) {
@@ -39,7 +47,7 @@ function buildTargetPayload(req: Request, rawTail: string): string {
 async function sendQrPng(req: Request, res: Response, rawValue: string): Promise<void> {
   const trimmed = rawValue.trim();
   if (!trimmed) {
-    res.status(400).send('Missing QR data parameter.');
+    res.status(400).send('Missing QR data or text parameter.');
     return;
   }
 
@@ -50,6 +58,7 @@ async function sendQrPng(req: Request, res: Response, rawValue: string): Promise
     const pngBuffer = await generateBrandedQrPngBuffer(trimmed, { size, name });
     res.status(200);
     res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Length', String(pngBuffer.length));
     res.setHeader('Content-Disposition', 'inline; filename="qr.png"');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -64,9 +73,13 @@ async function createApp() {
   const app = express();
   const isProd = process.env.NODE_ENV === 'production';
 
-  // Direct PNG API endpoint (drop-in compatible with ?size=300x300&data=...&name=...)
+  // Direct PNG API endpoint (drop-in compatible with ?text=..., ?data=..., ?size=300x300, ?name=...)
   app.get(['/api/qr', '/api/qr.png'], async (req, res) => {
-    const data = typeof req.query.data === 'string' ? req.query.data : '';
+    const data =
+      (typeof req.query.text === 'string' ? req.query.text : null) ??
+      (typeof req.query.data === 'string' ? req.query.data : null) ??
+      (typeof req.query.id === 'string' ? req.query.id : '') ??
+      '';
     await sendQrPng(req, res, data);
   });
 
@@ -91,7 +104,11 @@ async function createApp() {
     }
 
     const rawTail = req.params[0] ?? '';
-    const queryData = typeof req.query.data === 'string' ? req.query.data : '';
+    const queryData =
+      (typeof req.query.text === 'string' ? req.query.text : null) ??
+      (typeof req.query.data === 'string' ? req.query.data : null) ??
+      (typeof req.query.id === 'string' ? req.query.id : '') ??
+      '';
     const value = queryData || (rawTail ? buildTargetPayload(req, rawTail) : '');
 
     if (!value) {

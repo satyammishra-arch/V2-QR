@@ -44,8 +44,8 @@ export function parseQrRoute(
   const topName = rawTopName && rawTopName.trim() ? rawTopName.trim() : null;
 
   if (relativePath === '/qr' || relativePath === '/qr/') {
-    if (topParams.has('data')) {
-      const val = topParams.get('data') ?? '';
+    if (topParams.has('data') || topParams.has('text')) {
+      const val = (topParams.get('data') ?? topParams.get('text')) ?? '';
       if (!val) {
         return {
           isViewerRoute: true,
